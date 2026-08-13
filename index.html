@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chequeo de los Signos Vitales del Corazón</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            light: '#fdfbf7', // Very light, warm background
+                            primary: '#8b5a2b', // Earthy brown/gold for a spiritual feel
+                            secondary: '#d2b48c', // Tan/sand color
+                            accent: '#e63946', // A soft red for the heart
+                            text: '#333333',
+                            muted: '#777777'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Merriweather', 'serif'], // For a more contemplative feel in titles
+                    },
+                    boxShadow: {
+                        'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Merriweather:wght@300;400;700&display=swap');
+
+        body {
+            background-color: #fdfbf7;
+            color: #333333;
+            scroll-behavior: smooth;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 8px 32px 0 rgba(139, 90, 43, 0.1);
+        }
+
+        /* 3D Canvas Container */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            opacity: 0.6; /* Make it subtle in the background */
+            pointer-events: none; /* Let clicks pass through to the form */
+        }
+
+        /* Custom Radio Buttons for the table */
+        .radio-custom {
+            appearance: none;
+            width: 1.5rem;
+            height: 1.5rem;
+            border: 2px solid #d2b48c;
+            border-radius: 50%;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .radio-custom:checked {
+            border-color: #8b5a2b;
+            background-color: #fdfbf7;
+        }
+
+        .radio-custom:checked::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 0.75rem;
+            height: 0.75rem;
+            background-color: #8b5a2b;
+            border-radius: 50%;
+        }
+        
+        .radio-custom:hover {
+            box-shadow: 0 0 8px rgba(139, 90, 43, 0.3);
+        }
+
+        /* Custom Checkboxes */
+        .checkbox-custom {
+            appearance: none;
+            width: 1.25rem;
+            height: 1.25rem;
+            border: 2px solid #d2b48c;
+            border-radius: 0.25rem;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+
+        .checkbox-custom:checked {
+            background-color: #8b5a2b;
+            border-color: #8b5a2b;
+        }
+
+        .checkbox-custom:checked::after {
+            content: '✓';
+            position: absolute;
+            color: white;
+            font-size: 0.85rem;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        /* Input fields */
+        .input-line {
+            border: none;
+            border-bottom: 2px dashed #d2b48c;
+            background: transparent;
+            width: 100%;
+            padding: 0.5rem 0;
+            font-family: 'Inter', sans-serif;
+            color: #333;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-line:focus {
+            border-bottom-color: #8b5a2b;
+            border-bottom-style: solid;
+        }
+
+        textarea.input-line {
+            resize: vertical;
+            min-height: 80px;
+            line-height: 1.8;
+            background-image: linear-gradient(transparent, transparent calc(1.8em - 2px), #d2b48c calc(1.8em - 2px), #d2b48c 1.8em);
+            background-size: 100% 1.8em;
+            border: none;
+            padding-top: 0;
+        }
+        textarea.input-line:focus {
+            background-image: linear-gradient(transparent, transparent calc(1.8em - 2px), #8b5a2b calc(1.8em - 2px), #8b5a2b 1.8em);
+        }
+
+        /* Animations */
+        .fade-in {
+            animation: fadeIn 1s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Floating particles effect (CSS) */
+        .particle {
+            position: absolute;
+            background: rgba(210, 180, 140, 0.4);
+            border-radius: 50%;
+            pointer-events: none;
+            animation: float 15s infinite linear;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(100vh) translateX(0) scale(0); opacity: 0; }
+            20% { opacity: 1; }
+            80% { opacity: 1; }
+            100% { transform: translateY(-10vh) translateX(100px) scale(1.5); opacity: 0; }
+        }
+
+    </style>
+</head>
+<body class="antialiased relative overflow-x-hidden">
+
+    <!-- Background Particles Container -->
+    <div id="particles-container" class="fixed inset-0 z-[-2] overflow-hidden pointer-events-none"></div>
+
+    <!-- 3D Heart Container -->
+    <div id="canvas-container"></div>
+
+    <main class="relative z-10 max-w-4xl mx-auto px-4 py-12 sm:px-6 lg:px-8">
+        
+        <!-- Header Section -->
+        <header class="glass-panel rounded-2xl p-8 mb-12 fade-in text-center relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-4 opacity-20 pointer-events-none">
+                <svg width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="#8b5a2b" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            </div>
+            
+            <h2 class="text-brand-secondary font-medium tracking-widest uppercase mb-2">Taller Experiencial 2</h2>
+            <h1 class="text-4xl md:text-5xl font-serif font-bold text-brand-primary mb-6">Chequeo de los Signos Vitales del Corazón</h1>
+            
+            <div class="flex flex-col sm:flex-row justify-center gap-6 mt-8 max-w-xl mx-auto">
+                <div class="flex items-center gap-3 w-full">
+                    <label for="fecha" class="text-brand-muted font-medium whitespace-nowrap">Fecha:</label>
+                    <input type="date" id="fecha" class="input-line text-center">
+                </div>
+                <div class="flex items-center gap-3 w-full">
+                    <label for="paciente" class="text-brand-muted font-medium whitespace-nowrap">Paciente:</label>
+                    <input type="text" id="paciente" placeholder="Tu nombre" class="input-line text-center">
+                </div>
+            </div>
+        </header>
+
+        <!-- Part 1: Escaneo interior -->
+        <section class="glass-panel rounded-2xl p-6 md:p-10 mb-12 fade-in" style="animation-delay: 0.2s;">
+            <div class="flex items-center gap-3 mb-4">
+                <svg class="w-8 h-8 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                <h2 class="text-3xl font-serif font-bold text-brand-primary">Escaneo interior</h2>
+            </div>
+            <p class="text-lg text-brand-text mb-8 leading-relaxed">
+                Después de escuchar el latido de tu corazón, te invitamos a mirar el estado del mismo. No se trata de un examen para aprobar o reprobar, sino de un momento de encuentro contigo mismo y con Dios. <strong class="text-brand-primary">Lee cada uno de los signos vitales y, con total honestidad, marca la casilla que mejor represente cómo percibes hoy ese aspecto de tu vida.</strong>
+            </p>
+
+            <div class="overflow-x-auto rounded-xl border border-brand-secondary/30">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-brand-secondary/10">
+                            <th class="p-4 border-b border-r border-brand-secondary/30 font-serif text-brand-primary font-bold text-lg w-1/3">Signos Vitales</th>
+                            <th class="p-4 border-b border-r border-brand-secondary/30 text-center text-brand-text font-medium w-2/9">Necesita atención</th>
+                            <th class="p-4 border-b border-r border-brand-secondary/30 text-center text-brand-text font-medium w-2/9">Necesita fortalecerse</th>
+                            <th class="p-4 border-b border-brand-secondary/30 text-center text-brand-text font-medium w-2/9">Muy vivo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="signos-vitales-tbody">
+                        <!-- Rows injected by JS -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-10 space-y-8">
+                <div class="group">
+                    <div class="flex items-start gap-3 mb-2">
+                        <span class="bg-brand-primary text-white rounded-md w-6 h-6 flex items-center justify-center text-sm font-bold flex-shrink-0 mt-1">1</span>
+                        <label for="q1" class="font-medium text-lg text-brand-text group-hover:text-brand-primary transition-colors">¿Qué signo vital aparece más fortalecido en este momento de mi vida?</label>
+                    </div>
+                    <textarea id="q1" class="input-line w-full ml-9" rows="2"></textarea>
+                </div>
+
+                <div class="group">
+                    <div class="flex items-start gap-3 mb-2">
+                        <span class="bg-brand-primary text-white rounded-md w-6 h-6 flex items-center justify-center text-sm font-bold flex-shrink-0 mt-1">2</span>
+                        <label for="q2" class="font-medium text-lg text-brand-text group-hover:text-brand-primary transition-colors">¿Qué signo vital necesita ser cuidado con urgencia?</label>
+                    </div>
+                    <textarea id="q2" class="input-line w-full ml-9" rows="2"></textarea>
+                </div>
+
+                <div class="group">
+                    <div class="flex items-start gap-3 mb-2">
+                        <span class="bg-brand-primary text-white rounded-md w-6 h-6 flex items-center justify-center text-sm font-bold flex-shrink-0 mt-1">3</span>
+                        <label for="q3" class="font-medium text-lg text-brand-text group-hover:text-brand-primary transition-colors">¿Qué experiencia reciente ha influido en el estado de mi corazón?</label>
+                    </div>
+                    <textarea id="q3" class="input-line w-full ml-9" rows="2"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 2: Frecuencia cardíaca & Saturación -->
+        <section class="glass-panel rounded-2xl p-6 md:p-10 mb-12 fade-in" style="animation-delay: 0.4s;">
+            
+            <!-- Frecuencia cardíaca -->
+            <div class="mb-12">
+                <div class="flex items-baseline gap-2 mb-4">
+                    <h2 class="text-3xl font-serif font-bold text-brand-primary">Frecuencia cardíaca:</h2>
+                    <span class="text-xl text-brand-muted italic">Tu corazón sigue latiendo, pero...</span>
+                </div>
+                
+                <h3 class="text-xl font-medium mb-6 text-brand-text">¿Por quién late?</h3>
+                
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Por el éxito</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Por el reconocimiento</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Por la rutina</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Por el miedo</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Por el servicio</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary font-semibold">Por Cristo</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="w-full h-px bg-brand-secondary/30 mb-10"></div>
+
+            <!-- Saturación -->
+            <div>
+                <div class="flex items-baseline gap-2 mb-4">
+                    <h2 class="text-3xl font-serif font-bold text-brand-primary">Saturación:</h2>
+                    <span class="text-xl text-brand-muted italic">El oxígeno mantiene vivo el cuerpo.</span>
+                </div>
+                
+                <h3 class="text-xl font-medium mb-6 text-brand-text">¿Qué mantiene viva tu vocación?</h3>
+                
+                <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">El amor por educar</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">El Evangelio</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Mi comunidad</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">Mi familia</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">El reconocimiento</span>
+                    </label>
+                    <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">La costumbre</span>
+                    </label>
+                     <label class="flex items-center gap-3 cursor-pointer group p-2 rounded-lg hover:bg-brand-secondary/10 transition-colors col-span-2 lg:col-span-6">
+                        <input type="checkbox" class="checkbox-custom">
+                        <span class="group-hover:text-brand-primary">No lo sé</span>
+                    </label>
+                </div>
+            </div>
+        </section>
+
+        <!-- Part 3: Respiración & Oxígeno -->
+        <section class="glass-panel rounded-2xl p-6 md:p-10 mb-12 fade-in" style="animation-delay: 0.6s;">
+            
+            <div class="mb-12">
+                <div class="flex items-center gap-3 mb-6">
+                    <svg class="w-8 h-8 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10h4.764a2 2 0 011.789 2.894l-3.5 7A2 2 0 0115.263 21h-4.017c-.163 0-.326-.02-.485-.06L7 20m7-10V5a2 2 0 00-2-2h-.095c-.5 0-.905.405-.905.905 0 .714-.211 1.412-.608 2.006L7 11v9m7-10h-2M7 20H5a2 2 0 01-2-2v-6a2 2 0 012-2h2.5"></path></svg>
+                    <h2 class="text-3xl font-serif font-bold text-brand-primary">Respiración espiritual</h2>
+                </div>
+                
+                <div class="group">
+                    <label for="respiracion" class="block font-medium text-xl text-brand-text mb-4 group-hover:text-brand-primary transition-colors">¿Qué está consumiendo lentamente el aire de tu corazón?</label>
+                    <textarea id="respiracion" class="input-line w-full" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div class="w-full h-px bg-brand-secondary/30 mb-10"></div>
+
+            <div>
+                <div class="flex items-center gap-3 mb-6">
+                    <svg class="w-8 h-8 text-brand-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                    <h2 class="text-3xl font-serif font-bold text-brand-primary">Oxígeno del Espíritu</h2>
+                </div>
+                
+                <div class="group">
+                    <label for="oxigeno" class="block font-medium text-xl text-brand-text mb-4 group-hover:text-brand-primary transition-colors">¿Qué experiencia reciente volvió a llenar de vida tu corazón?</label>
+                    <textarea id="oxigeno" class="input-line w-full" rows="4"></textarea>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Submit/Action Area (Optional, for visual completeness) -->
+        <div class="text-center pb-12 fade-in" style="animation-delay: 0.8s;">
+             <button onclick="showReflectionMessage()" class="bg-brand-primary hover:bg-brand-secondary text-white font-serif py-3 px-8 rounded-full shadow-lg transform transition hover:scale-105 duration-300">
+                Guardar Reflexión
+            </button>
+            <p id="reflection-msg" class="mt-4 text-brand-primary font-medium opacity-0 transition-opacity duration-500">Tus signos vitales han sido registrados. Que Dios guarde tu corazón.</p>
+        </div>
+
+    </main>
+
+    <script>
+        // Data for the Table
+        const signosVitales = [
+            "Esperanza",
+            "Paz interior",
+            "Alegría",
+            "Gratitud",
+            "Capacidad de perdonar",
+            "Escucha",
+            "Humildad",
+            "Compasión",
+            "Pasión por educar",
+            "Confianza en Dios"
+        ];
+
+        // Populate Table
+        const tbody = document.getElementById('signos-vitales-tbody');
+        signosVitales.forEach((signo, index) => {
+            const tr = document.createElement('tr');
+            tr.className = "hover:bg-brand-secondary/5 transition-colors border-b border-brand-secondary/20 last:border-b-0";
+            
+            tr.innerHTML = `
+                <td class="p-4 border-r border-brand-secondary/30 font-medium text-brand-text">${signo}</td>
+                <td class="p-4 border-r border-brand-secondary/30 text-center">
+                    <input type="radio" name="signo_${index}" value="atencion" class="radio-custom">
+                </td>
+                <td class="p-4 border-r border-brand-secondary/30 text-center">
+                    <input type="radio" name="signo_${index}" value="fortalecerse" class="radio-custom">
+                </td>
+                <td class="p-4 text-center">
+                    <input type="radio" name="signo_${index}" value="vivo" class="radio-custom">
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // Simple feedback function
+        function showReflectionMessage() {
+            const msg = document.getElementById('reflection-msg');
+            msg.style.opacity = '1';
+            setTimeout(() => {
+                msg.style.opacity = '0';
+            }, 5000);
+        }
+
+        // Add CSS floating particles
+        const particlesContainer = document.getElementById('particles-container');
+        for (let i = 0; i < 20; i++) {
+            let particle = document.createElement('div');
+            particle.className = 'particle';
+            
+            // Randomize size, position and animation duration
+            let size = Math.random() * 15 + 5;
+            let left = Math.random() * 100;
+            let duration = Math.random() * 20 + 10;
+            let delay = Math.random() * 10;
+
+            particle.style.width = `${size}px`;
+            particle.style.height = `${size}px`;
+            particle.style.left = `${left}vw`;
+            particle.style.animationDuration = `${duration}s`;
+            particle.style.animationDelay = `${delay}s`;
+
+            particlesContainer.appendChild(particle);
+        }
+    </script>
+
+    <script>
+        // Three.js 3D Heart Setup
+        const container = document.getElementById('canvas-container');
+        
+        // Scene setup
+        const scene = new THREE.Scene();
+        
+        // Camera setup
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        // Position camera to the right to leave space for content on desktop, center on mobile
+        camera.position.z = 15;
+        if(window.innerWidth > 768) {
+            camera.position.x = 5; 
+        }
+
+        // Renderer setup
+        const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        container.appendChild(renderer.domElement);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffdfb0, 0.8); // Warm light
+        directionalLight.position.set(10, 10, 10);
+        scene.add(directionalLight);
+        
+        const backLight = new THREE.DirectionalLight(0xffffff, 0.3);
+        backLight.position.set(-10, -10, -10);
+        scene.add(backLight);
+
+        // Create Heart Geometry
+        const x = 0, y = 0;
+        const heartShape = new THREE.Shape();
+
+        // Standard heart shape curve
+        heartShape.moveTo( x + 5, y + 5 );
+        heartShape.bezierCurveTo( x + 5, y + 5, x + 4, y, x, y );
+        heartShape.bezierCurveTo( x - 6, y, x - 6, y + 7,x - 6, y + 7 );
+        heartShape.bezierCurveTo( x - 6, y + 11, x - 3, y + 15.4, x + 5, y + 19 );
+        heartShape.bezierCurveTo( x + 12, y + 15.4, x + 16, y + 11, x + 16, y + 7 );
+        heartShape.bezierCurveTo( x + 16, y + 7, x + 16, y, x + 10, y );
+        heartShape.bezierCurveTo( x + 7, y, x + 5, y + 5, x + 5, y + 5 );
+
+        const extrudeSettings = { depth: 2, bevelEnabled: true, bevelSegments: 10, steps: 2, bevelSize: 1, bevelThickness: 1 };
+        const geometry = new THREE.ExtrudeGeometry( heartShape, extrudeSettings );
+        
+        // Center the geometry
+        geometry.computeBoundingBox();
+        const centerOffset = -0.5 * ( geometry.boundingBox.max.x - geometry.boundingBox.min.x );
+        const centerYOffset = -0.5 * ( geometry.boundingBox.max.y - geometry.boundingBox.min.y );
+        geometry.translate( centerOffset, centerYOffset, -1 ); // -1 to center depth
+
+        // Material - a soft, slightly translucent warm red/brown
+        const material = new THREE.MeshStandardMaterial({ 
+            color: 0xcc4444, // Soft red
+            emissive: 0x3a1010,
+            roughness: 0.4,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0.9
+        });
+
+        const heart = new THREE.Mesh(geometry, material);
+        // Scale down slightly and rotate to look upright
+        heart.scale.set(0.3, 0.3, 0.3);
+        heart.rotation.x = Math.PI; // Flip it
+        
+        scene.add(heart);
+
+        // Add some floating smaller elements (representing spirit/oxygen) around the heart
+        const particlesGeometry = new THREE.BufferGeometry();
+        const particlesCount = 50;
+        const posArray = new Float32Array(particlesCount * 3);
+        
+        for(let i = 0; i < particlesCount * 3; i++) {
+            // Random positions around the heart
+            posArray[i] = (Math.random() - 0.5) * 20;
+        }
+        
+        particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+        const particlesMaterial = new THREE.PointsMaterial({
+            size: 0.15,
+            color: 0xd2b48c,
+            transparent: true,
+            opacity: 0.8,
+            blending: THREE.AdditiveBlending
+        });
+        
+        const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+        scene.add(particlesMesh);
+
+        // Animation variables
+        let time = 0;
+        let mouseX = 0;
+        let mouseY = 0;
+        let targetX = 0;
+        let targetY = 0;
+
+        // Interactive mouse movement
+        const windowHalfX = window.innerWidth / 2;
+        const windowHalfY = window.innerHeight / 2;
+
+        document.addEventListener('mousemove', (event) => {
+            mouseX = (event.clientX - windowHalfX);
+            mouseY = (event.clientY - windowHalfY);
+        });
+
+        // Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            time += 0.05;
+
+            // Heartbeat effect (scale pulsation)
+            const beat = 1 + Math.sin(time * 2) * 0.05; // Base beat
+            const microBeat = Math.sin(time * 4) * 0.02; // Double beat effect typical of hearts
+            heart.scale.set(0.3 * (beat + microBeat), 0.3 * (beat + microBeat), 0.3 * (beat + microBeat));
+
+            // Gentle rotation and mouse follow
+            targetX = mouseX * 0.001;
+            targetY = mouseY * 0.001;
+            
+            heart.rotation.y += 0.01 + (targetX - heart.rotation.y) * 0.05;
+            // Keep the base X rotation (Math.PI) and add slight tilt
+            heart.rotation.x = Math.PI + (targetY * 0.5); 
+
+            // Rotate particles slowly
+            particlesMesh.rotation.y = time * 0.1;
+            particlesMesh.rotation.x = time * 0.05;
+
+            // Make particles pulsate slightly with the heart
+            particlesMaterial.size = 0.15 + Math.sin(time*2)*0.05;
+
+            renderer.render(scene, camera);
+        }
+
+        // Handle Window Resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            // Adjust camera position on resize
+            if(window.innerWidth > 768) {
+                camera.position.x = 5; 
+            } else {
+                camera.position.x = 0;
+            }
+        });
+
+        // Start animation
+        window.onload = function() {
+            animate();
+        };
+
+    </script>
+</body>
+</html>
